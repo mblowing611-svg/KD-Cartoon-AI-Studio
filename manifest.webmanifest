@@ -1,7 +1,8 @@
 {
   "name": "KD Cartoon AI Studio",
   "short_name": "KD Studio",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#0d0f17",
   "theme_color": "#10121b",

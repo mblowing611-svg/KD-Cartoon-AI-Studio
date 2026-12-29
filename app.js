@@ -2,6 +2,7 @@ let mode = "text", uploadedReference = null, currentJob = null;
 let scenes = JSON.parse(localStorage.getItem("kd-scenes") || "[]");
 const $ = id => document.getElementById(id);
 function msg(t){$("message").textContent=t}
+function api(path, options){return fetch(path, options)}
 function tab(name){
  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.id===name));
  document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));
@@ -15,7 +16,7 @@ document.querySelectorAll(".mode").forEach(b=>b.addEventListener("click",()=>{
 $("reference").addEventListener("change",async e=>{
  const f=e.target.files[0];if(!f)return;
  const fd=new FormData();fd.append("files",f);
- try{const r=await fetch("/api/upload",{method:"POST",body:fd});const a=await r.json();if(!r.ok)throw Error(a.error);uploadedReference=a[0].name;
+ try{const r=await api("./api/upload",{method:"POST",body:fd});const a=await r.json();if(!r.ok)throw Error(a.error);uploadedReference=a[0].name;
  $("referencePreview").innerHTML=`<img src="${a[0].url}"><span>${f.name}</span>`;}
  catch(err){msg(err.message)}
 });
@@ -24,7 +25,7 @@ $("generateBtn").addEventListener("click",async()=>{
  if(mode==="image"&&!uploadedReference)return msg("Please upload a reference image.");
  $("generateBtn").disabled=true;msg("Sending request…");$("jobStatus").textContent="";
  try{
-  const r=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+  const r=await api("./api/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
    prompt,mode,imageName:uploadedReference,aspectRatio:$("ratio").value,resolution:$("resolution").value,durationFrames:$("frames").value
   })});
   const j=await r.json();if(!r.ok)throw Error(j.error||"Generation request failed.");
@@ -35,7 +36,7 @@ async function pollJob(id){
  for(let i=0;i<90;i++){
   await new Promise(r=>setTimeout(r,5000));
   try{
-   const r=await fetch(`/api/jobs/${id}`);const j=await r.json();if(!r.ok)throw Error(j.error);
+   const r=await api(`./api/jobs/${id}`);const j=await r.json();if(!r.ok)throw Error(j.error);
    $("jobStatus").textContent=`Status: ${j.status}`;
    if(j.status==="succeeded"){
     const url=j.localOutput||j.output;
@@ -68,27 +69,26 @@ function renderScenes(){
 $("clearScenes").onclick=()=>{scenes=[];saveScenes()};
 $("libraryFiles").addEventListener("change",async e=>{
  const fd=new FormData();[...e.target.files].forEach(f=>fd.append("files",f));
- try{const r=await fetch("/api/upload",{method:"POST",body:fd});const j=await r.json();if(!r.ok)throw Error(j.error);loadAssets()}
+ try{const r=await api("./api/upload",{method:"POST",body:fd});const j=await r.json();if(!r.ok)throw Error(j.error);loadAssets()}
  catch(err){alert(err.message)}
 });
 async function loadAssets(){
- const r=await fetch("/api/assets");const a=await r.json();const box=$("assetGrid");box.innerHTML="";
- a.forEach(x=>{const d=document.createElement("div");d.className="asset";
-  const ext=x.name.split(".").pop().toLowerCase();const isImg=["png","jpg","jpeg","webp","gif"].includes(ext);
-  d.innerHTML=`${isImg?`<img src="${x.url}">`:`<div class="previewmini">MEDIA FILE</div>`}<small>${escapeHtml(x.name)}</small>`;
-  box.appendChild(d);
- });
+ try{const r=await api("./api/assets");const a=await r.json();const box=$("assetGrid");box.innerHTML="";
+ a.forEach(x=>{const d=document.createElement("div");d.className="asset";const ext=x.name.split(".").pop().toLowerCase();const isImg=["png","jpg","jpeg","webp","gif"].includes(ext);
+ d.innerHTML=`${isImg?`<img src="${x.url}">`:`<div class="previewmini">MEDIA FILE</div>`}<small>${escapeHtml(x.name)}</small>`;box.appendChild(d);});}
+ catch(e){$("assetGrid").textContent="Media library needs the backend server."}
 }
 async function loadHistory(){
- const r=await fetch("/api/jobs");const rows=await r.json();const box=$("historyList");box.innerHTML="";
+ try{const r=await api("./api/jobs");const rows=await r.json();const box=$("historyList");box.innerHTML="";
  if(!rows.length){box.innerHTML='<div class="empty compact">No generation jobs yet.</div>';return}
- rows.forEach(j=>{const d=document.createElement("div");d.className="historyitem";d.innerHTML=`<div class="grow"><b>${escapeHtml(j.mode.toUpperCase())} · ${escapeHtml(j.status)}</b><small>${escapeHtml(j.prompt)}</small></div>${j.localOutput?`<a class="secondary small" href="${j.localOutput}" download>Download</a>`:""}`;box.appendChild(d)});
+ rows.forEach(j=>{const d=document.createElement("div");d.className="historyitem";d.innerHTML=`<div class="grow"><b>${escapeHtml((j.mode||"").toUpperCase())} · ${escapeHtml(j.status)}</b><small>${escapeHtml(j.prompt)}</small></div>${j.localOutput?`<a class="secondary small" href="${j.localOutput}" download>Download</a>`:""}`;box.appendChild(d)});}
+ catch(e){$("historyList").textContent="Generation history needs the backend server."}
 }
 function escapeHtml(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function status(){
- try{const r=await fetch("/api/status");const s=await r.json();
-  $("engineStatus").textContent=s.configured?(s.paidGenerationEnabled?"AI engine connected":"Engine connected · locked"):"AI engine not connected";
- }catch{$("engineStatus").textContent="Server unavailable"}
+ try{const r=await api("./api/status");const s=await r.json();
+ $("engineStatus").textContent=s.configured?(s.paidGenerationEnabled?"AI engine connected":"Engine connected · locked"):"AI engine not connected";
+ }catch{$("engineStatus").textContent="Backend not connected"}
 }
 $("refreshBtn").onclick=()=>{status();loadHistory()};
 status();renderScenes();

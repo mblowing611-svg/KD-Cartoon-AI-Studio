@@ -1,11 +1,8 @@
 <!doctype html>
-
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#10121b">
-<title>KD Cartoon AI Studio</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10121b"><title>KD Cartoon AI Studio</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="stylesheet" href="./style.css">
 </head>
@@ -31,7 +28,7 @@
           <label for="prompt">Describe your scene</label>
           <textarea id="prompt" rows="6" placeholder="A cute 3D cartoon fox walks through a magical forest, looks at the camera and waves. Smooth cinematic camera movement, warm lighting…"></textarea>
           <div class="hint">Tip: describe the character, action, environment, camera movement, lighting and visual style.</div>
-          <div id="imagePicker" class="uploadbox hidden">
+          <div id="imagePicker" class="uploadbox">
             <label>Reference image</label><input id="reference" type="file" accept="image/*">
             <div id="referencePreview" class="previewmini">No reference image selected</div>
           </div>
@@ -51,31 +48,18 @@
           <div id="jobStatus" class="jobstatus"></div>
         </div>
       </div>
-    </section><section id="library" class="tab">
-  <div class="heading"><div><p class="eyebrow">YOUR ASSETS</p><h1>Media Library</h1><p class="muted">Upload reference images, videos and audio for your projects.</p></div></div>
-  <div class="panel">
-    <label class="dropzone">＋ Upload media<input id="libraryFiles" type="file" accept="image/*,video/*,audio/*" multiple></label>
-    <div id="assetGrid" class="assetgrid"></div>
-  </div>
-</section>
-
-<section id="scenes" class="tab">
-  <div class="heading"><div><p class="eyebrow">EDITING WORKSPACE</p><h1>Scene Builder</h1><p class="muted">Collect generated clips and arrange the order of your story.</p></div></div>
-  <div class="panel">
-    <div class="rowbetween"><h2>Timeline</h2><button id="clearScenes" class="ghost">Clear scene list</button></div>
-    <div id="sceneList" class="scenelist"><div class="empty compact">No clips added yet. Generate a video and choose “Add to Scene Builder”.</div></div>
-    <p class="hint">This version organizes clips and previews individual clips. Multi-clip rendering, frame-accurate trimming and full audio mixing are not implemented yet.</p>
-  </div>
-</section>
-
-<section id="history" class="tab">
-  <div class="heading"><div><p class="eyebrow">RECENT ACTIVITY</p><h1>Generation History</h1></div></div>
-  <div id="historyList" class="historylist"></div>
-</section>
-
+    </section>
+    <section id="library" class="tab">
+      <div class="heading"><div><p class="eyebrow">YOUR ASSETS</p><h1>Media Library</h1><p class="muted">Upload reference images, videos and audio for your projects.</p></div></div>
+      <div class="panel"><label class="dropzone">＋ Upload media<input id="libraryFiles" type="file" accept="image/*,video/*,audio/*" multiple></label><div id="assetGrid" class="assetgrid"></div></div>
+    </section>
+    <section id="scenes" class="tab">
+      <div class="heading"><div><p class="eyebrow">EDITING WORKSPACE</p><h1>Scene Builder</h1><p class="muted">Collect generated clips and arrange the order of your story.</p></div></div>
+      <div class="panel"><div class="rowbetween"><h2>Timeline</h2><button id="clearScenes" class="ghost">Clear scene list</button></div><div id="sceneList" class="scenelist"><div class="empty compact">No clips added yet. Generate a video and choose “Add to Scene Builder”.</div></div><p class="hint">This version organizes clips and previews individual clips. Multi-clip rendering, frame-accurate trimming and full audio mixing are not implemented yet.</p></div>
+    </section>
+    <section id="history" class="tab"><div class="heading"><div><p class="eyebrow">RECENT ACTIVITY</p><h1>Generation History</h1></div></div><div id="historyList" class="historylist"></div></section>
   </main>
 </div>
 <footer>KD Cartoon AI Studio · Self-hosted workspace · AI generation requires your own provider account and may cost money.</footer>
 <script src="./app.js"></script>
-</body>
-</html>
+</body></html>
