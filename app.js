@@ -56,7 +56,7 @@ $("makeTextAI").addEventListener("click", async () => {
 
     $("prompt").value = data.text;
     $("textAIStatus").textContent =
-      "✓ AI Prompt তৈরি হয়েছে! Video generation এখনো সংযুক্ত নয়।";
+      "✓ AI Prompt তৈরি হয়েছে!
 
   } catch (error) {
     $("textAIStatus").textContent = error.message;
@@ -401,27 +401,32 @@ function escapeHtml(s) {
     "'": "&#39;"
   }[c]));
 }
-
 // BACKEND STATUS
 async function status() {
   try {
     const r = await api("./api/status");
     const s = await r.json();
 
-    $("engineStatus").textContent =
+    const labels = [];
+    labels.push(
       s.textAIConfigured
-        ? "Text AI connected · Video unavailable"
-        : "Text AI not connected";
+        ? "Text AI connected"
+        : "Text AI not connected"
+    );
+    labels.push(
+      s.videoGenerationEnabled
+        ? "Video generation enabled"
+        : "Video generation safely locked"
+    );
 
+    $("engineStatus").textContent = labels.join(" · ");
+    $("generateBtn").disabled = !s.videoGenerationEnabled;
+
+    if (!s.videoGenerationEnabled) {
+      msg("Video generation is safely locked until free access is verified. No video request or charge will be made.");
+    }
   } catch {
     $("engineStatus").textContent = "Backend not connected";
+    $("generateBtn").disabled = true;
   }
 }
-
-$("refreshBtn").onclick = () => {
-  status();
-  loadHistory();
-};
-
-status();
-renderScenes();
