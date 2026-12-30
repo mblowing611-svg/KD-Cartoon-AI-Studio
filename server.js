@@ -17,7 +17,7 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
 const JOBS_FILE = path.join(DATA_DIR, "jobs.json");
 const ZAI_API_KEY = process.env.ZAI_API_KEY;
-
+const JSON2VIDEO_API_KEY = process.env.JSON2VIDEO_API_KEY;
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 app.use(express.json({ limit: "2mb" }));
 
