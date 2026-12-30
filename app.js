@@ -2,7 +2,11 @@ let mode = "text", uploadedReference = null, currentJob = null;
 let scenes = JSON.parse(localStorage.getItem("kd-scenes") || "[]");
 const $ = id => document.getElementById(id);
 function msg(t){$("message").textContent=t}
-function api(path, options){return fetch(path, options)}
+const API_BASE = "https://kd-cartoon-ai-studio.onrender.com";
+
+function api(path, options) {
+  return fetch(`${API_BASE}/${path.replace(/^\.?\//, "")}`, options);
+}
 function tab(name){
  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.id===name));
  document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));
