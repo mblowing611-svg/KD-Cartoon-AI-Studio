@@ -165,7 +165,7 @@ $("generateBtn").addEventListener("click", async () => {
   } catch (e) {
     msg(e.message);
   } finally {
-    $("generateBtn").disabled = false;
+  status();
   }
 });
 
