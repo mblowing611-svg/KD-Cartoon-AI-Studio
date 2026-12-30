@@ -8,8 +8,30 @@ function msg(t) {
   $("message").textContent = t;
 }
 
-function api(path, options) {
-  return fetch(`${API_BASE}/${path.replace(/^\.?\//, "")}`, options);
+// Server-এ APP_ACCESS_CODE সেট থাকলে একবার code চাইবে, তারপর ফোনে মনে রাখবে।
+async function api(path, options = {}) {
+  const url = `${API_BASE}/${path.replace(/^\.?\//, "")}`;
+  const send = code => fetch(url, {
+    ...options,
+    headers: { ...(options.headers || {}), ...(code ? { "X-KD-Code": code } : {}) }
+  });
+
+  let code = "";
+  try { code = localStorage.getItem("kd-code") || ""; } catch {}
+
+  let r = await send(code);
+
+  if (r.status === 401) {
+    code = (window.prompt("Studio access code দাও:") || "").trim();
+    if (code) {
+      r = await send(code);
+      if (r.status !== 401) {
+        try { localStorage.setItem("kd-code", code); } catch {}
+      }
+    }
+  }
+
+  return r;
 }
 
 // Z.AI TEXT AI BUTTON
@@ -19,6 +41,7 @@ aiTools.innerHTML = `
   <button type="button" id="makeTextAI" class="secondary small">
     ✦ Generate Story / Improve Prompt
   </button>
+  <button type="button" id="undoTextAI" class="ghost small hidden">↶ আগের লেখা</button>
   <p id="textAIStatus" class="message"></p>
 `;
 
@@ -56,6 +79,11 @@ $("makeTextAI").addEventListener("click", async () => {
       throw Error(data.error || "Text AI failed.");
     }
 
+    $("undoTextAI").onclick = () => {
+      $("prompt").value = idea;
+      $("undoTextAI").classList.add("hidden");
+    };
+    $("undoTextAI").classList.remove("hidden");
     $("prompt").value = data.text;
     $("textAIStatus").textContent = "✓ AI Prompt তৈরি হয়েছে!";
 
@@ -425,6 +453,18 @@ async function loadHistory() {
         </div>
       `;
 
+      const out = j.localOutput || j.output;
+
+      if (j.status === "succeeded" && out) {
+        const a = document.createElement("a");
+        a.className = "secondary small";
+        a.textContent = "▶ দেখো";
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.href = out.startsWith("http") ? out : API_BASE + out;
+        d.appendChild(a);
+      }
+
       box.appendChild(d);
     });
 
@@ -447,6 +487,8 @@ function escapeHtml(s) {
 
 // BACKEND STATUS
 async function status() {
+  $("engineStatus").textContent = "Server জাগছে… (১ মিনিট লাগতে পারে)";
+
   try {
     const r = await api("./api/status");
 
@@ -485,6 +527,16 @@ async function status() {
     $("generateBtn").disabled = true;
   }
 }
+
+// REFRESH BUTTON
+$("refreshBtn").addEventListener("click", status);
+
+// Text mode-এ reference image box লুকানো
+$("imagePicker").classList.toggle("hidden", mode !== "image");
+
+// Server আসলে 121 frames = 8 seconds পাঠায়
+const longClip = document.querySelector('#frames option[value="121"]');
+if (longClip) longClip.textContent = "About 8 seconds";
 
 // INITIAL BACKEND CHECK
 status();
