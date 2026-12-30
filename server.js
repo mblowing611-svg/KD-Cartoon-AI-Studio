@@ -9,18 +9,19 @@ const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
 const JOBS_FILE = path.join(DATA_DIR, "jobs.json");
+const ZAI_API_KEY = process.env.ZAI_API_KEY;
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 app.use(express.json({ limit: "2mb" }));
 
 function readJobs() {
-  try { return JSON.parse(fs.readFileSync(JOBS_FILE, "utf8")); }
-  catch { return []; }
+  try {
+    return JSON.parse(fs.readFileSync(JOBS_FILE, "utf8"));
+  } catch {
+    return [];
+  }
 }
-function writeJobs(jobs) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(JOBS_FILE, JSON.stringify(jobs, null, 2));
-}
+
 function publicAsset(file) {
   return {
     name: file,
@@ -31,10 +32,12 @@ function publicAsset(file) {
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
   filename: (_req, file, cb) => {
-    const safe = path.basename(file.originalname).replace(/[^a-zA-Z0-9._-]/g, "_");
+    const safe = path.basename(file.originalname)
+      .replace(/[^a-zA-Z0-9._-]/g, "_");
     cb(null, `${Date.now()}-${crypto.randomBytes(4).toString("hex")}-${safe}`);
   }
 });
+
 const upload = multer({
   storage,
   limits: { fileSize: 100 * 1024 * 1024, files: 10 }
@@ -44,9 +47,78 @@ app.get("/api/status", (_req, res) => {
   res.json({
     server: "online",
     configured: false,
+    textAIConfigured: Boolean(ZAI_API_KEY),
     paidGenerationEnabled: false,
-    message: "Backend is running. An AI video provider has not been connected."
+    message: ZAI_API_KEY
+      ? "Z.AI text API key is present. Video provider is not connected."
+      : "Add ZAI_API_KEY in Render Environment."
   });
+});
+
+// Z.AI text generation: stories, scripts and prompts only.
+app.post("/api/ai/text", async (req, res) => {
+  const prompt = String(req.body?.prompt || "").trim();
+
+  if (!prompt) {
+    return res.status(400).json({ error: "Please enter a prompt." });
+  }
+
+  if (!ZAI_API_KEY) {
+    return res.status(503).json({
+      error: "ZAI_API_KEY is missing from Render Environment."
+    });
+  }
+
+  try {
+    const response = await fetch(
+      "https://api.z.ai/api/paas/v4/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${ZAI_API_KEY}`
+        },
+        body: JSON.stringify({
+          model: "glm-4.7-flash",
+          messages: [
+            {
+              role: "system",
+              content: "You are a creative assistant for a family-friendly cartoon animation studio. Create original stories, scripts, titles and scene prompts."
+            },
+            { role: "user", content: prompt }
+          ],
+          stream: false
+        })
+      }
+    );
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      console.error("Z.AI error:", response.status);
+      return res.status(502).json({
+        error: response.status === 401
+          ? "Z.AI rejected the API key. Check Render Environment."
+          : "Z.AI request failed. Check model access and account quota."
+      });
+    }
+
+    const text = data?.choices?.[0]?.message?.content;
+
+    if (!text) {
+      return res.status(502).json({
+        error: "Z.AI returned no text."
+      });
+    }
+
+    res.json({ text, model: "glm-4.7-flash" });
+
+  } catch (error) {
+    console.error("Z.AI connection error:", error.message);
+    res.status(502).json({
+      error: "Could not connect to Z.AI."
+    });
+  }
 });
 
 app.post("/api/upload", upload.array("files", 10), (req, res) => {
@@ -59,14 +131,20 @@ app.post("/api/upload", upload.array("files", 10), (req, res) => {
 });
 
 app.get("/api/assets", (_req, res) => {
-  const files = fs.existsSync(UPLOAD_DIR) ? fs.readdirSync(UPLOAD_DIR) : [];
+  const files = fs.existsSync(UPLOAD_DIR)
+    ? fs.readdirSync(UPLOAD_DIR)
+    : [];
   res.json(files.map(publicAsset));
 });
 
 app.get("/api/assets/:name", (req, res) => {
   const name = path.basename(req.params.name);
   const filePath = path.join(UPLOAD_DIR, name);
-  if (!fs.existsSync(filePath)) return res.status(404).json({ error: "Asset not found." });
+
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ error: "Asset not found." });
+  }
+
   res.sendFile(filePath);
 });
 
@@ -74,18 +152,23 @@ app.get("/api/jobs", (_req, res) => res.json(readJobs()));
 
 app.get("/api/jobs/:id", (req, res) => {
   const job = readJobs().find(j => j.id === req.params.id);
-  if (!job) return res.status(404).json({ error: "Job not found." });
+
+  if (!job) {
+    return res.status(404).json({ error: "Job not found." });
+  }
+
   res.json(job);
 });
 
 app.post("/api/generate", (req, res) => {
-  const { prompt, mode } = req.body || {};
-  if (!String(prompt || "").trim()) {
+  const prompt = String(req.body?.prompt || "").trim();
+
+  if (!prompt) {
     return res.status(400).json({ error: "Please write a prompt." });
   }
-  // Deliberately do not pretend to generate video or call a paid provider.
-  return res.status(503).json({
-    error: "Backend is online, but AI video generation is not connected yet. No paid API has been enabled."
+
+  res.status(503).json({
+    error: "Video generation is not connected. Z.AI text API cannot generate video. No paid video API has been enabled."
   });
 });
 
@@ -94,5 +177,5 @@ app.get("/", (_req, res) => {
 });
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`KD Cartoon AI Studio backend listening on ${PORT}`);
+  console.log(`KD Cartoon AI Studio listening on ${PORT}`);
 });
