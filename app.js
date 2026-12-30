@@ -56,7 +56,7 @@ $("makeTextAI").addEventListener("click", async () => {
 
     $("prompt").value = data.text;
     $("textAIStatus").textContent =
-      "✓ AI Prompt তৈরি হয়েছে!
+      "✓ AI Prompt তৈরি হয়েছে"!
 
   } catch (error) {
     $("textAIStatus").textContent = error.message;
