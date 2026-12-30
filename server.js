@@ -378,16 +378,22 @@ app.post("/api/generate", async (req, res) => {
   const aspectRatio = allowedRatios.includes(ratio)
     ? ratio
     : "9:16";
+const durationPreset = String(req.body?.durationFrames || "");
 
-  const rawDuration = Number(
-    req.body?.durationFrames || req.body?.durationSeconds || 10
-  );
+const durationMap = {
+  "81": 5,
+  "97": 6,
+  "121": 8
+};
 
-  const seconds = Math.min(
-    12,
-    Math.max(4, Math.round(rawDuration))
-  );
+const requestedSeconds = Number(req.body?.durationSeconds);
 
+const seconds = durationMap[durationPreset] ||
+  (Number.isFinite(requestedSeconds) &&
+   requestedSeconds >= 4 &&
+   requestedSeconds <= 12
+    ? Math.round(requestedSeconds)
+    : 5);
   const jobId = crypto.randomUUID();
 
   const job = {
