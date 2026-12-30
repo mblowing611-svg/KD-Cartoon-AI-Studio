@@ -52,11 +52,12 @@ $("makeTextAI").addEventListener("click", async () => {
 
     const data = await r.json();
 
-    if (!r.ok) throw Error(data.error || "Text AI failed.");
+    if (!r.ok) {
+      throw Error(data.error || "Text AI failed.");
+    }
 
     $("prompt").value = data.text;
-    $("textAIStatus").textContent =
-      "✓ AI Prompt তৈরি হয়েছে"!
+    $("textAIStatus").textContent = "✓ AI Prompt তৈরি হয়েছে!";
 
   } catch (error) {
     $("textAIStatus").textContent = error.message;
@@ -112,7 +113,10 @@ $("reference").addEventListener("change", async e => {
     });
 
     const a = await r.json();
-    if (!r.ok) throw Error(a.error);
+
+    if (!r.ok) {
+      throw Error(a.error || "Image upload failed.");
+    }
 
     uploadedReference = a[0].name;
 
@@ -128,10 +132,27 @@ $("reference").addEventListener("change", async e => {
 $("generateBtn").addEventListener("click", async () => {
   const prompt = $("prompt").value.trim();
 
-  if (!prompt) return msg("Please write a prompt.");
+  if (!prompt) {
+    return msg("Please write a prompt.");
+  }
 
   if (mode === "image" && !uploadedReference) {
     return msg("Please upload a reference image.");
+  }
+
+  // CHECK BACKEND SAFETY LOCK
+  try {
+    const sr = await api("./api/status");
+    const ss = await sr.json();
+
+    if (!sr.ok || !ss.videoGenerationEnabled) {
+      $("generateBtn").disabled = true;
+      return msg("Video generation is safely locked until free access is verified.");
+    }
+
+  } catch {
+    $("generateBtn").disabled = true;
+    return msg("Backend not connected. Generation is safely locked.");
   }
 
   $("generateBtn").disabled = true;
@@ -156,7 +177,9 @@ $("generateBtn").addEventListener("click", async () => {
 
     const j = await r.json();
 
-    if (!r.ok) throw Error(j.error || "Generation failed.");
+    if (!r.ok) {
+      throw Error(j.error || "Generation failed.");
+    }
 
     currentJob = j;
     msg("Generation started...");
@@ -165,7 +188,7 @@ $("generateBtn").addEventListener("click", async () => {
   } catch (e) {
     msg(e.message);
   } finally {
-  status();
+    await status();
   }
 });
 
@@ -178,7 +201,9 @@ async function pollJob(id) {
       const r = await api(`./api/jobs/${id}`);
       const j = await r.json();
 
-      if (!r.ok) throw Error(j.error);
+      if (!r.ok) {
+        throw Error(j.error || "Job status failed.");
+      }
 
       $("jobStatus").textContent = `Status: ${j.status}`;
 
@@ -264,9 +289,11 @@ function renderScenes() {
   box.querySelectorAll("[data-up]").forEach(b =>
     b.onclick = () => {
       const i = +b.dataset.up;
+
       if (i > 0) {
         [scenes[i - 1], scenes[i]] =
           [scenes[i], scenes[i - 1]];
+
         saveScenes();
       }
     }
@@ -275,9 +302,11 @@ function renderScenes() {
   box.querySelectorAll("[data-down]").forEach(b =>
     b.onclick = () => {
       const i = +b.dataset.down;
+
       if (i < scenes.length - 1) {
         [scenes[i + 1], scenes[i]] =
           [scenes[i], scenes[i + 1]];
+
         saveScenes();
       }
     }
@@ -311,7 +340,10 @@ $("libraryFiles").addEventListener("change", async e => {
     });
 
     const j = await r.json();
-    if (!r.ok) throw Error(j.error);
+
+    if (!r.ok) {
+      throw Error(j.error || "Upload failed.");
+    }
 
     loadAssets();
 
@@ -324,8 +356,12 @@ async function loadAssets() {
   try {
     const r = await api("./api/assets");
     const a = await r.json();
-    const box = $("assetGrid");
 
+    if (!r.ok) {
+      throw Error("Could not load media.");
+    }
+
+    const box = $("assetGrid");
     box.innerHTML = "";
 
     a.forEach(x => {
@@ -333,7 +369,10 @@ async function loadAssets() {
       d.className = "asset";
 
       const ext = x.name.split(".").pop().toLowerCase();
-      const isImg = ["png", "jpg", "jpeg", "webp", "gif"].includes(ext);
+
+      const isImg = [
+        "png", "jpg", "jpeg", "webp", "gif"
+      ].includes(ext);
 
       const url = x.url.startsWith("http")
         ? x.url
@@ -360,8 +399,12 @@ async function loadHistory() {
   try {
     const r = await api("./api/jobs");
     const rows = await r.json();
-    const box = $("historyList");
 
+    if (!r.ok) {
+      throw Error("Could not load history.");
+    }
+
+    const box = $("historyList");
     box.innerHTML = "";
 
     if (!rows.length) {
@@ -401,18 +444,26 @@ function escapeHtml(s) {
     "'": "&#39;"
   }[c]));
 }
+
 // BACKEND STATUS
 async function status() {
   try {
     const r = await api("./api/status");
+
+    if (!r.ok) {
+      throw Error("Backend status unavailable.");
+    }
+
     const s = await r.json();
 
     const labels = [];
+
     labels.push(
       s.textAIConfigured
         ? "Text AI connected"
         : "Text AI not connected"
     );
+
     labels.push(
       s.videoGenerationEnabled
         ? "Video generation enabled"
@@ -420,14 +471,20 @@ async function status() {
     );
 
     $("engineStatus").textContent = labels.join(" · ");
+
     $("generateBtn").disabled = !s.videoGenerationEnabled;
 
     if (!s.videoGenerationEnabled) {
-      msg("Video generation is safely locked until free access is verified. No video request or charge will be made.");
+      msg(
+        "Video generation is safely locked until free access is verified. No video request or charge will be made."
+      );
     }
+
   } catch {
     $("engineStatus").textContent = "Backend not connected";
     $("generateBtn").disabled = true;
   }
 }
+
+// INITIAL BACKEND CHECK
 status();
