@@ -102,13 +102,20 @@ app.post("/api/ai/text", async (req, res) => {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      console.error("Z.AI error:", response.status);
-      return res.status(502).json({
-        error: response.status === 401
-          ? "Z.AI rejected the API key. Check Render Environment."
-          : "Z.AI request failed. Check model access and account quota."
-      });
-    }
+  console.error("Z.AI API ERROR:", {
+    httpStatus: response.status,
+    errorCode: data?.error?.code,
+    errorMessage: data?.error?.message
+  });
+
+  return res.status(502).json({
+    error: response.status === 401
+      ? "API Key authentication failed."
+      : response.status === 429
+        ? `Z.AI Error ${data?.error?.code || 429}: ${data?.error?.message || "Quota or rate limit issue."}`
+        : `Z.AI Error ${data?.error?.code || response.status}: ${data?.error?.message || "Request failed."}`
+  });
+}
 
     const text = data?.choices?.[0]?.message?.content;
 
