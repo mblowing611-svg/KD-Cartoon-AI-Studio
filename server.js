@@ -34,11 +34,22 @@ app.use((req, res, next) => {
   );
   res.setHeader(
     "Access-Control-Allow-Headers",
-    "Content-Type"
+    "Content-Type, X-KD-Code"
   );
 
   if (req.method === "OPTIONS") {
     return res.sendStatus(204);
+  }
+
+  next();
+});
+
+// ACCESS CODE: APP_ACCESS_CODE সেট থাকলে অন্য কেউ তোমার API key ব্যবহার করতে পারবে না।
+app.use((req, res, next) => {
+  const code = process.env.APP_ACCESS_CODE;
+
+  if (req.method === "POST" && code && req.get("X-KD-Code") !== code) {
+    return res.status(401).json({ error: "Access code ভুল বা দেওয়া হয়নি।" });
   }
 
   next();
