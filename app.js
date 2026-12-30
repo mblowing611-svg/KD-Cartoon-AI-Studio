@@ -430,3 +430,4 @@ async function status() {
     $("generateBtn").disabled = true;
   }
 }
+status();
